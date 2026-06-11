@@ -1,0 +1,311 @@
+---
+# ══════════════════════════════════════════════
+# REGISTRATION DATABASE
+# ══════════════════════════════════════════════
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-db-registration
+  namespace: hospital
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-registration
+  namespace: hospital
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db-registration
+  template:
+    metadata:
+      labels:
+        app: db-registration
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15-alpine
+        env:
+        - name: POSTGRES_DB
+          valueFrom:
+            configMapKeyRef:
+              name: hospital-config
+              key: REGISTRATION_DB_NAME
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: hospital-secrets
+              key: REGISTRATION_DB_USER
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hospital-secrets
+              key: REGISTRATION_DB_PASSWORD
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+        readinessProbe:
+          exec:
+            command: ["pg_isready", "-U", "reg_user"]
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: pvc-db-registration
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-registration
+  namespace: hospital
+spec:
+  selector:
+    app: db-registration
+  ports:
+  - port: 5432
+    targetPort: 5432
+
+---
+# ══════════════════════════════════════════════
+# MEDICAL DATABASE
+# ══════════════════════════════════════════════
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-db-medical
+  namespace: hospital
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-medical
+  namespace: hospital
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db-medical
+  template:
+    metadata:
+      labels:
+        app: db-medical
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15-alpine
+        env:
+        - name: POSTGRES_DB
+          valueFrom:
+            configMapKeyRef:
+              name: hospital-config
+              key: MEDICAL_DB_NAME
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: hospital-secrets
+              key: MEDICAL_DB_USER
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hospital-secrets
+              key: MEDICAL_DB_PASSWORD
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+        readinessProbe:
+          exec:
+            command: ["pg_isready", "-U", "med_user"]
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: pvc-db-medical
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-medical
+  namespace: hospital
+spec:
+  selector:
+    app: db-medical
+  ports:
+  - port: 5432
+    targetPort: 5432
+
+---
+# ══════════════════════════════════════════════
+# BILLING DATABASE
+# ══════════════════════════════════════════════
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-db-billing
+  namespace: hospital
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-billing
+  namespace: hospital
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db-billing
+  template:
+    metadata:
+      labels:
+        app: db-billing
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:15-alpine
+        env:
+        - name: POSTGRES_DB
+          valueFrom:
+            configMapKeyRef:
+              name: hospital-config
+              key: BILLING_DB_NAME
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: hospital-secrets
+              key: BILLING_DB_USER
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hospital-secrets
+              key: BILLING_DB_PASSWORD
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+        readinessProbe:
+          exec:
+            command: ["pg_isready", "-U", "billing_user"]
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: pvc-db-billing
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-billing
+  namespace: hospital
+spec:
+  selector:
+    app: db-billing
+  ports:
+  - port: 5432
+    targetPort: 5432
+
+---
+# ══════════════════════════════════════════════
+# PHARMACY DATABASE (MongoDB)
+# ══════════════════════════════════════════════
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-db-pharmacy
+  namespace: hospital
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-pharmacy
+  namespace: hospital
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db-pharmacy
+  template:
+    metadata:
+      labels:
+        app: db-pharmacy
+    spec:
+      containers:
+      - name: mongo
+        image: mongo:6-jammy
+        env:
+        - name: MONGO_INITDB_ROOT_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: hospital-secrets
+              key: PHARMACY_DB_USER
+        - name: MONGO_INITDB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hospital-secrets
+              key: PHARMACY_DB_PASSWORD
+        - name: MONGO_INITDB_DATABASE
+          valueFrom:
+            configMapKeyRef:
+              name: hospital-config
+              key: PHARMACY_DB_NAME
+        ports:
+        - containerPort: 27017
+        volumeMounts:
+        - name: data
+          mountPath: /data/db
+        readinessProbe:
+          exec:
+            command: ["mongosh", "--eval", "db.adminCommand('ping')"]
+          initialDelaySeconds: 15
+          periodSeconds: 10
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: pvc-db-pharmacy
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-pharmacy
+  namespace: hospital
+spec:
+  selector:
+    app: db-pharmacy
+  ports:
+  - port: 27017
+    targetPort: 27017
