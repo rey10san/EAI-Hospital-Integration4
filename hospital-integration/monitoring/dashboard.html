@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hospital Integration System — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary:      #2563EB;
+    --primary-dark: #1D4ED8;
+    --primary-light:#EFF6FF;
+    --sidebar-bg:   #0F172A;
+    --sidebar-hover:#1E293B;
+    --sidebar-active:#2563EB;
+    --surface:      #FFFFFF;
+    --surface-2:    #F8FAFC;
+    --border:       #E2E8F0;
+    --border-2:     #CBD5E1;
+    --text-1:       #0F172A;
+    --text-2:       #475569;
+    --text-3:       #94A3B8;
+    --green:        #059669;
+    --green-bg:     #ECFDF5;
+    --green-border: #A7F3D0;
+    --red:          #DC2626;
+    --red-bg:       #FEF2F2;
+    --red-border:   #FECACA;
+    --yellow:       #D97706;
+    --yellow-bg:    #FFFBEB;
+    --yellow-border:#FDE68A;
+    --shadow-sm:    0 1px 2px rgba(0,0,0,0.05);
+    --shadow:       0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md:    0 4px 6px rgba(0,0,0,0.05), 0 2px 4px rgba(0,0,0,0.04);
+    --radius-sm:    6px;
+    --radius:       10px;
+    --radius-lg:    14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; background: var(--surface-2); color: var(--text-1); min-height: 100vh; font-size: 14px; }
+
+  /* ── Sidebar ── */
+  .sidebar { position: fixed; top: 0; left: 0; width: 240px; height: 100vh; background: var(--sidebar-bg); display: flex; flex-direction: column; z-index: 100; border-right: 1px solid rgba(255,255,255,0.04); }
+  .sidebar-brand { padding: 22px 20px 18px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; gap: 12px; }
+  .brand-icon { width: 36px; height: 36px; background: var(--primary); border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .brand-text h1 { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.3; }
+  .brand-text p { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+  .sidebar-section { padding: 16px 12px 8px; }
+  .sidebar-section-label { font-size: 10px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.08em; padding: 0 8px; margin-bottom: 6px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--radius-sm); color: #94A3B8; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; text-decoration: none; }
+  .nav-item:hover { background: var(--sidebar-hover); color: #E2E8F0; }
+  .nav-item.active { background: var(--primary); color: #fff; }
+  .nav-icon { width: 18px; text-align: center; font-size: 14px; flex-shrink: 0; }
+  .sidebar-footer { margin-top: auto; padding: 16px; border-top: 1px solid rgba(255,255,255,0.06); }
+  .connection-status { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: rgba(255,255,255,0.04); }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 2px rgba(16,185,129,0.25); flex-shrink: 0; animation: pulse 2s infinite; }
+  .live-dot.off { background: #EF4444; box-shadow: 0 0 0 2px rgba(239,68,68,0.25); animation: none; }
+  @keyframes pulse { 0%,100%{opacity:1;box-shadow:0 0 0 2px rgba(16,185,129,0.25)} 50%{opacity:0.8;box-shadow:0 0 0 4px rgba(16,185,129,0.1)} }
+  .connection-text { font-size: 12px; color: #94A3B8; }
+  .connection-text strong { color: #E2E8F0; font-weight: 600; }
+
+  /* ── Main ── */
+  .main { margin-left: 240px; min-height: 100vh; }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 28px; height: 60px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+  .topbar-left h2 { font-size: 16px; font-weight: 700; color: var(--text-1); }
+  .topbar-left p { font-size: 12px; color: var(--text-2); margin-top: 1px; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; font-family: 'Inter', sans-serif; border: none; }
+  .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text-2); }
+  .btn-outline:hover { background: var(--surface-2); border-color: var(--border-2); color: var(--text-1); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .content { padding: 24px 28px; }
+
+  /* ── Stats ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 22px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); display: flex; align-items: flex-start; gap: 14px; }
+  .stat-icon-wrap { width: 42px; height: 42px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .stat-icon-wrap.blue { background: var(--primary-light); }
+  .stat-icon-wrap.green { background: var(--green-bg); }
+  .stat-icon-wrap.yellow { background: var(--yellow-bg); }
+  .stat-icon-wrap.red { background: var(--red-bg); }
+  .stat-body { flex: 1; min-width: 0; }
+  .stat-value { font-size: 28px; font-weight: 800; color: var(--text-1); line-height: 1; letter-spacing: -0.02em; }
+  .stat-label { font-size: 12px; color: var(--text-2); margin-top: 5px; font-weight: 500; }
+  .stat-trend { font-size: 11px; color: var(--green); margin-top: 4px; font-weight: 500; }
+
+  /* ── Cards ── */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+  .card-header { padding: 14px 18px 13px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text-1); display: flex; align-items: center; gap: 8px; }
+  .card-title-icon { font-size: 15px; }
+  .card-badge { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; }
+  .card-badge.green { background: var(--green-bg); color: var(--green); }
+  .card-badge.blue { background: var(--primary-light); color: var(--primary); }
+  .card-body { padding: 16px 18px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .mb-4 { margin-bottom: 16px; }
+  .mb-5 { margin-bottom: 20px; }
+
+  /* ── System Status ── */
+  .system-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .system-item { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 16px 14px; transition: all 0.2s; }
+  .system-item.up { border-color: var(--green-border); background: var(--green-bg); }
+  .system-item.down { border-color: var(--red-border); background: var(--red-bg); }
+  .system-item.checking { border-color: var(--yellow-border); background: var(--yellow-bg); }
+  .system-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .system-emoji { font-size: 20px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .status-dot.up { background: var(--green); }
+  .status-dot.down { background: var(--red); }
+  .status-dot.checking { background: var(--yellow); }
+  .system-name { font-size: 12px; font-weight: 600; color: var(--text-1); }
+  .system-meta { font-size: 10px; color: var(--text-2); margin-top: 3px; line-height: 1.5; }
+  .system-status-text { font-size: 11px; font-weight: 600; margin-top: 8px; }
+  .system-status-text.up { color: var(--green); }
+  .system-status-text.down { color: var(--red); }
+  .system-status-text.checking { color: var(--yellow); }
+
+  /* ── Flow ── */
+  .flow-bar { display: flex; align-items: center; padding: 8px 0; overflow-x: auto; gap: 0; }
+  .flow-node { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 100px; }
+  .flow-box { background: var(--primary-light); border: 1.5px solid var(--primary); border-radius: var(--radius-sm); padding: 9px 12px; font-size: 11px; font-weight: 600; color: var(--primary-dark); text-align: center; white-space: nowrap; line-height: 1.4; }
+  .flow-label { font-size: 10px; color: var(--text-3); font-weight: 500; }
+  .flow-arrow { color: var(--text-3); font-size: 16px; padding: 0 6px; flex-shrink: 0; margin-top: -12px; }
+
+  /* ── Queues ── */
+  .queue-list { display: flex; flex-direction: column; gap: 6px; }
+  .queue-row { display: flex; align-items: center; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); gap: 10px; transition: background 0.15s; }
+  .queue-row:hover { background: var(--primary-light); border-color: #BFDBFE; }
+  .queue-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); flex-shrink: 0; }
+  .queue-dot.dlq { background: var(--red); }
+  .queue-name { font-size: 12px; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--text-1); flex: 1; font-weight: 500; }
+  .queue-count { font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 12px; }
+  .queue-count.normal { background: var(--primary-light); color: var(--primary); }
+  .queue-count.dlq { background: var(--red-bg); color: var(--red); }
+  .queue-consumers { font-size: 11px; color: var(--text-3); }
+
+  /* ── EIP ── */
+  .eip-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .eip-badge { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); transition: border-color 0.15s; }
+  .eip-badge:hover { border-color: var(--primary); }
+  .eip-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .eip-name { font-size: 11px; font-weight: 600; color: var(--text-1); }
+  .eip-desc { font-size: 10px; color: var(--text-2); margin-top: 2px; line-height: 1.4; }
+
+  /* ── Event Log ── */
+  .event-log { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .event-log::-webkit-scrollbar { width: 4px; }
+  .event-log::-webkit-scrollbar-track { background: transparent; }
+  .event-log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .event-row { display: grid; grid-template-columns: 76px 1fr auto; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); border-left: 3px solid var(--border-2); font-size: 12px; animation: slideIn 0.2s ease; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+  .event-row.registration { border-left-color: var(--primary); background: #F8FBFF; }
+  .event-row.medical { border-left-color: var(--green); background: #F8FDFB; }
+  .event-row.pharmacy { border-left-color: #7C3AED; background: #FAF8FF; }
+  .event-row.billing { border-left-color: var(--yellow); background: #FFFDF5; }
+  .event-row.saga { border-left-color: var(--red); background: #FFF8F8; }
+  .event-time { color: var(--text-3); font-size: 10px; font-family: monospace; }
+  .event-type { font-weight: 600; color: var(--text-1); font-size: 11px; }
+  .event-routing { font-weight: 400; color: var(--text-3); }
+  .event-source { font-size: 10px; color: var(--text-3); font-family: monospace; white-space: nowrap; }
+  .empty-state { text-align: center; padding: 28px; color: var(--text-3); font-size: 13px; }
+  .empty-icon { font-size: 28px; margin-bottom: 8px; }
+
+  /* ── WS Badge ── */
+  .ws-indicator { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 20px; }
+  .ws-indicator.on { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+  .ws-indicator.off { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+  .ws-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon">🏥</div>
+    <div class="brand-text">
+      <h1>Hospital Integration</h1>
+      <p>EAI Monitoring System</p>
+    </div>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">Navigation</div>
+    <a class="nav-item active"><span class="nav-icon">📊</span> Overview</a>
+    <a class="nav-item" href="http://localhost:15672" target="_blank"><span class="nav-icon">🐇</span> RabbitMQ Console</a>
+  </div>
+  <div class="sidebar-section">
+    <div class="sidebar-section-label">API Docs</div>
+    <a class="nav-item" href="http://localhost:8001/docs" target="_blank"><span class="nav-icon">📋</span> Registration</a>
+    <a class="nav-item" href="http://localhost:8002/docs" target="_blank"><span class="nav-icon">🩺</span> Medical Records</a>
+    <a class="nav-item" href="http://localhost:8003/docs" target="_blank"><span class="nav-icon">💊</span> Pharmacy</a>
+    <a class="nav-item" href="http://localhost:8004/docs" target="_blank"><span class="nav-icon">💰</span> Billing</a>
+  </div>
+  <div class="sidebar-footer">
+    <div class="connection-status">
+      <div class="live-dot off" id="liveDot"></div>
+      <div class="connection-text"><strong id="wsStatusSidebar">Connecting...</strong></div>
+    </div>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <h2>System Overview</h2>
+      <p>Real-time monitoring — Enterprise Application Integration</p>
+    </div>
+    <div class="topbar-right">
+      <span class="ws-indicator off" id="wsStatus"><span class="ws-dot"></span> Disconnected</span>
+      <button class="btn btn-outline" onclick="loadAll()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- Stats -->
+    <div class="stats-grid mb-5">
+      <div class="stat-card">
+        <div class="stat-icon-wrap blue">📨</div>
+        <div class="stat-body">
+          <div class="stat-value" id="statEvents">0</div>
+          <div class="stat-label">Events Processed</div>
+          <div class="stat-trend">↑ Live stream</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon-wrap green">✅</div>
+        <div class="stat-body">
+          <div class="stat-value" id="statSystems">—</div>
+          <div class="stat-label">Systems Online</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon-wrap blue">📬</div>
+        <div class="stat-body">
+          <div class="stat-value" id="statQueues">—</div>
+          <div class="stat-label">Active Queues</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon-wrap red">⚠️</div>
+        <div class="stat-body">
+          <div class="stat-value" id="statDlq">0</div>
+          <div class="stat-label">DLQ Messages</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- System Status -->
+    <div class="card mb-4">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-icon">🖥️</span> Service Health</div>
+        <span id="wsStatus2" class="card-badge green">All Systems Operational</span>
+      </div>
+      <div class="card-body">
+        <div class="system-grid" id="systemGrid">
+          <div class="system-item checking">
+            <div class="system-header"><div class="system-emoji">📋</div><div class="status-dot checking"></div></div>
+            <div class="system-name">Registration</div>
+            <div class="system-meta">Port 8001 · PostgreSQL<br>Format: JSON</div>
+            <div class="system-status-text checking">Checking...</div>
+          </div>
+          <div class="system-item checking">
+            <div class="system-header"><div class="system-emoji">🩺</div><div class="status-dot checking"></div></div>
+            <div class="system-name">Medical Records</div>
+            <div class="system-meta">Port 8002 · PostgreSQL<br>Format: XML</div>
+            <div class="system-status-text checking">Checking...</div>
+          </div>
+          <div class="system-item checking">
+            <div class="system-header"><div class="system-emoji">💊</div><div class="status-dot checking"></div></div>
+            <div class="system-name">Pharmacy</div>
+            <div class="system-meta">Port 8003 · MongoDB<br>Format: JSON</div>
+            <div class="system-status-text checking">Checking...</div>
+          </div>
+          <div class="system-item checking">
+            <div class="system-header"><div class="system-emoji">💰</div><div class="status-dot checking"></div></div>
+            <div class="system-name">Billing</div>
+            <div class="system-meta">Port 8004 · PostgreSQL<br>Format: JSON</div>
+            <div class="system-status-text checking">Checking...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Integration Flow -->
+    <div class="card mb-4">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-icon">🔄</span> Integration Flow — Patient Admission</div>
+        <span class="card-badge blue">EIP Pattern</span>
+      </div>
+      <div class="card-body">
+        <div class="flow-bar">
+          <div class="flow-node"><div class="flow-box">📋 Registration<br><small>JSON / REST</small></div><div class="flow-label">Source</div></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node"><div class="flow-box">📨 RabbitMQ<br><small>hospital.events</small></div><div class="flow-label">Message Channel</div></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node"><div class="flow-box">🔀 Router<br><small>Content-Based</small></div><div class="flow-label">EIP Router</div></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node"><div class="flow-box">🔄 Transformer<br><small>XML → JSON</small></div><div class="flow-label">EIP Translator</div></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node"><div class="flow-box">📡 Pub-Sub<br><small>Fanout</small></div><div class="flow-label">EIP Pub-Sub</div></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node"><div class="flow-box">📦 Aggregator<br><small>Billing</small></div><div class="flow-label">EIP Aggregator</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Queue + EIP -->
+    <div class="grid-2 mb-4">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="card-title-icon">📬</span> Queue Statistics</div>
+          <button class="btn btn-outline" style="font-size:11px;padding:4px 10px" onclick="loadQueues()">↻ Refresh</button>
+        </div>
+        <div class="card-body">
+          <div class="queue-list" id="queueList">
+            <div class="empty-state"><div class="empty-icon">📭</div>Loading queues...</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><span class="card-title-icon">⚙️</span> EIP Patterns</div>
+          <span class="card-badge blue">9 implemented</span>
+        </div>
+        <div class="card-body">
+          <div class="eip-grid">
+            <div class="eip-badge"><div class="eip-icon">📨</div><div><div class="eip-name">Message Channel</div><div class="eip-desc">Topic exchange per domain</div></div></div>
+            <div class="eip-badge"><div class="eip-icon">🔀</div><div><div class="eip-name">Content-Based Router</div><div class="eip-desc">Route by event_type</div></div></div>
+            <div class="eip-badge"><div class="eip-icon">🔄</div><div><div class="eip-name">Message Translator</div><div class="eip-desc">XML → JSON CDM</div></div></div>
+            <div class="eip-badge"><div class="eip-icon">📡</div><div><div class="eip-name">Publish-Subscribe</div><div class="eip-desc">Fanout exchange</div></div></div>
+            <div class="eip-badge"><div class="eip-icon">🔌</div><div><div class="eip-name">Message Endpoint</div><div class="eip-desc">All 4 services</div></div></div>
+            <div class="eip-badge"><div class="eip-icon">📦</div><div><div class="eip-name">Aggregator</div><div class="eip-desc">Billing collects charges</div></div></div>
+            <div class="eip-badge"><div class="eip-icon">📐</div><div><div class="eip-name">Canonical Data Model</div><div class="eip-desc">Uniform CDM envelope</div></div></div>
+            <div class="eip-badge"><div class="eip-icon">⚰️</div><div><div class="eip-name">Dead Letter Queue</div><div class="eip-desc">Failed message handling</div></div></div>
+            <div class="eip-badge"><div class="eip-icon">🎭</div><div><div class="eip-name">Saga / Orchestrator</div><div class="eip-desc">Admission workflow</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Events -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><span class="card-title-icon">📡</span> Live Event Stream</div>
+        <span style="font-size:11px;color:var(--text-3)" id="eventCount">0 events</span>
+      </div>
+      <div class="card-body">
+        <div class="event-log" id="eventLog">
+          <div class="empty-state"><div class="empty-icon">📭</div>Waiting for events...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let ws=null,evCount=0;
+function connectWS(){
+  const proto=location.protocol==='https:'?'wss:':'ws:';
+  ws=new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen=()=>{
+    setWsStatus(true);
+  };
+  ws.onclose=()=>{
+    setWsStatus(false);
+    setTimeout(connectWS,3000);
+  };
+  ws.onmessage=(e)=>{
+    const msg=JSON.parse(e.data);
+    if(msg.type==='init'){document.getElementById('eventLog').innerHTML='';msg.events.forEach(ev=>addEvent(ev));}
+    else if(msg.type==='new_event'){addEvent(msg.data,true);}
+  };
+}
+function setWsStatus(on){
+  const s=document.getElementById('wsStatus');
+  const dot=document.getElementById('liveDot');
+  const sb=document.getElementById('wsStatusSidebar');
+  s.className='ws-indicator '+(on?'on':'off');
+  s.innerHTML=`<span class="ws-dot"></span> ${on?'Live':'Disconnected'}`;
+  dot.className='live-dot '+(on?'':'off');
+  sb.textContent=on?'Connected':'Reconnecting...';
+}
+function addEvent(ev,prepend=false){
+  evCount++;
+  document.getElementById('statEvents').textContent=evCount;
+  document.getElementById('eventCount').textContent=evCount+' events';
+  const log=document.getElementById('eventLog');
+  if(log.querySelector('.empty-state'))log.innerHTML='';
+  const src=ev.source_system||'';
+  let cls='event-row';
+  if(src.includes('registration'))cls+=' registration';
+  else if(src.includes('medical'))cls+=' medical';
+  else if(src.includes('pharmacy'))cls+=' pharmacy';
+  else if(src.includes('billing'))cls+=' billing';
+  else cls+=' saga';
+  const time=new Date(ev.timestamp).toLocaleTimeString('id-ID');
+  const div=document.createElement('div');
+  div.className=cls;
+  div.innerHTML=`<span class="event-time">${time}</span><span class="event-type">${ev.event_type||'EVENT'} <span class="event-routing">→ ${ev.routing_key||''}</span></span><span class="event-source">${src}</span>`;
+  if(prepend&&log.firstChild)log.insertBefore(div,log.firstChild);
+  else log.appendChild(div);
+  while(log.children.length>80)log.removeChild(log.lastChild);
+}
+async function loadSystemHealth(){
+  try{
+    const r=await fetch('/systems/health');
+    const data=await r.json();
+    const icons={'registration':'📋','medical-records':'🩺','pharmacy':'💊','billing':'💰'};
+    const names={'registration':'Registration','medical-records':'Medical Records','pharmacy':'Pharmacy','billing':'Billing'};
+    const metas={'registration':'Port 8001 · PostgreSQL<br>Format: JSON','medical-records':'Port 8002 · PostgreSQL<br>Format: XML','pharmacy':'Port 8003 · MongoDB<br>Format: JSON','billing':'Port 8004 · PostgreSQL<br>Format: JSON'};
+    let up=0;
+    document.getElementById('systemGrid').innerHTML=Object.entries(data).map(([n,info])=>{
+      const isUp=info.status==='up';if(isUp)up++;
+      const st=isUp?'up':'down';
+      return `<div class="system-item ${st}"><div class="system-header"><div class="system-emoji">${icons[n]||'🖥️'}</div><div class="status-dot ${st}"></div></div><div class="system-name">${names[n]||n}</div><div class="system-meta">${metas[n]||''}</div><div class="system-status-text ${st}">${isUp?'● Online':'● Offline'}</div></div>`;
+    }).join('');
+    document.getElementById('statSystems').textContent=`${up}/4`;
+  }catch(e){}
+}
+async function loadQueues(){
+  try{
+    const r=await fetch('/queues');
+    const data=await r.json();
+    if(!Array.isArray(data))return;
+    document.getElementById('statQueues').textContent=data.length;
+    let dlq=0;
+    document.getElementById('queueList').innerHTML=data.map(q=>{
+      const isDlq=q.name.startsWith('dlq.');
+      if(isDlq)dlq+=q.messages;
+      return `<div class="queue-row"><div class="queue-dot ${isDlq?'dlq':''}"></div><span class="queue-name">${q.name}</span><span class="queue-count ${isDlq?'dlq':'normal'}">${q.messages} msg</span><span class="queue-consumers">${q.consumers} consumer${q.consumers!==1?'s':''}</span></div>`;
+    }).join('');
+    document.getElementById('statDlq').textContent=dlq;
+  }catch(e){document.getElementById('queueList').innerHTML='<div class="empty-state"><div class="empty-icon">📭</div>Queue data unavailable</div>';}
+}
+function loadAll(){loadSystemHealth();loadQueues();}
+connectWS();loadAll();
+setInterval(loadSystemHealth,15000);
+setInterval(loadQueues,10000);
+</script>
+</body>
+</html>

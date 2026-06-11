@@ -1,0 +1,530 @@
+openapi: "3.0.3"
+info:
+  title: Hospital Integration System — API Documentation
+  description: |
+    Enterprise Integration System for Hospital — connects Registration, Medical Records,
+    Pharmacy, and Billing systems via RabbitMQ and REST API Gateway.
+
+    ## Integration Architecture
+    All services communicate through the integration layer (RabbitMQ + Nginx API Gateway).
+    No service accesses another service's database directly.
+
+    ## Message Formats
+    - Registration, Pharmacy, Billing: **JSON/REST**
+    - Medical Records: **XML/REST** (native), JSON available via /json suffix endpoints
+    - Internal messages: **Canonical Data Model (CDM)** JSON envelope
+
+  version: "1.0.0"
+  contact:
+    name: Hospital Integration Team
+
+servers:
+  - url: http://localhost:80
+    description: Local (via API Gateway)
+
+tags:
+  - name: Registration
+    description: Patient registration and visit management
+  - name: Medical Records
+    description: Diagnoses and prescriptions (XML format)
+  - name: Pharmacy
+    description: Drug inventory and dispensing
+  - name: Billing
+    description: Invoice aggregation and payment
+  - name: Integration
+    description: Integration layer — orchestrator, adapter, monitoring
+
+paths:
+
+  # ── REGISTRATION ──────────────────────────────────────────────────
+  /api/registration/patients:
+    get:
+      tags: [Registration]
+      summary: List all patients
+      responses:
+        "200":
+          description: List of patients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Patient"
+
+    post:
+      tags: [Registration]
+      summary: Register a new patient
+      description: |
+        Registers patient and publishes `PATIENT_REGISTERED` event to RabbitMQ.
+        **EIP Triggered:** Publish-Subscribe (fanout) → Medical Records + Billing auto-notified.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatientCreate"
+            example:
+              name: "Ahmad Fauzi"
+              dob: "1988-06-15"
+              gender: "M"
+              address: "Jl. Gatot Subroto No.42, Jakarta"
+              phone: "081299887766"
+              nik: "3174011506880003"
+      responses:
+        "201":
+          description: Patient registered
+          content:
+            application/json:
+              example:
+                patient_id: "uuid-v4"
+                message: "Patient registered successfully"
+        "409":
+          description: NIK already registered
+
+  /api/registration/patients/{patient_id}:
+    get:
+      tags: [Registration]
+      summary: Get patient detail
+      parameters:
+        - name: patient_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Patient detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Patient"
+        "404":
+          description: Not found
+
+  /api/registration/visits:
+    get:
+      tags: [Registration]
+      summary: List all visits
+      responses:
+        "200":
+          description: List of visits
+    post:
+      tags: [Registration]
+      summary: Create a new visit
+      description: Creates visit and triggers Admission Saga via orchestrator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisitCreate"
+      responses:
+        "201":
+          description: Visit created
+          content:
+            application/json:
+              example:
+                visit_id: "uuid-v4"
+                patient_id: "uuid-v4"
+                status: "OPEN"
+
+  # ── MEDICAL RECORDS ────────────────────────────────────────────────
+  /api/medical/diagnoses:
+    post:
+      tags: [Medical Records]
+      summary: Create diagnosis with prescription
+      description: |
+        Creates diagnosis and publishes prescription as **XML** to RabbitMQ.
+        **EIP Triggered:** Message Translator (XML→JSON) in transformer service.
+        XML prescription is automatically transformed to JSON CDM for Pharmacy.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiagnosisCreate"
+            example:
+              visit_id: "visit-uuid"
+              patient_id: "patient-uuid"
+              diagnosis_code: "J06.9"
+              diagnosis_name: "Infeksi Saluran Pernafasan Akut"
+              notes: "Pasien demam 38.5C, batuk berdahak"
+              doctor_id: "doctor-uuid"
+              prescriptions:
+                - name: "Amoxicillin 500mg"
+                  dosage: "3x1"
+                  quantity: 15
+                  instructions: "Habiskan antibiotik"
+                - name: "Paracetamol 500mg"
+                  dosage: "3x1"
+                  quantity: 10
+                  instructions: "Minum jika demam"
+      responses:
+        "201":
+          description: Diagnosis created, XML prescription published
+          content:
+            application/json:
+              example:
+                diagnosis_id: "uuid"
+                visit_id: "uuid"
+
+  /api/medical/diagnoses/{visit_id}:
+    get:
+      tags: [Medical Records]
+      summary: Get diagnosis in XML format (native system format)
+      parameters:
+        - name: visit_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Diagnosis in XML
+          content:
+            application/xml:
+              example: |
+                <?xml version="1.0" ?>
+                <MedicalRecord xmlns="urn:hospital:medical:v1">
+                  <id>uuid</id>
+                  <diagnosisCode>J06.9</diagnosisCode>
+                  <diagnosisName>Infeksi Saluran Pernafasan Akut</diagnosisName>
+                </MedicalRecord>
+
+  /api/medical/diagnoses/{visit_id}/json:
+    get:
+      tags: [Medical Records]
+      summary: Get diagnosis in JSON format
+      parameters:
+        - name: visit_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Diagnosis in JSON
+
+  /api/medical/patient-records:
+    get:
+      tags: [Medical Records]
+      summary: List patient medical records
+      responses:
+        "200":
+          description: List of patient records
+
+  # ── PHARMACY ───────────────────────────────────────────────────────
+  /api/pharmacy/inventory:
+    get:
+      tags: [Pharmacy]
+      summary: Get drug inventory
+      responses:
+        "200":
+          description: Drug stock list
+          content:
+            application/json:
+              example:
+                - code: "AMX-500"
+                  name: "Amoxicillin 500mg"
+                  stock: 485
+                  unit: "tablet"
+                  price: 3500
+
+  /api/pharmacy/dispensing:
+    get:
+      tags: [Pharmacy]
+      summary: List all dispensing records
+      responses:
+        "200":
+          description: List of dispensing
+
+  /api/pharmacy/dispensing/{visit_id}:
+    get:
+      tags: [Pharmacy]
+      summary: Get dispensing record for a visit
+      description: Shows result after XML→JSON transformation was processed.
+      parameters:
+        - name: visit_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dispensing record
+          content:
+            application/json:
+              example:
+                visit_id: "uuid"
+                patient_id: "uuid"
+                status: "DISPENSED"
+                dispensed_drugs:
+                  - drug_name: "Amoxicillin 500mg"
+                    quantity: 15
+                    unit_price: 3500
+                    total_price: 52500
+                total_drug_cost: 75000
+
+  # ── BILLING ────────────────────────────────────────────────────────
+  /api/billing/invoices:
+    get:
+      tags: [Billing]
+      summary: List all invoices
+      responses:
+        "200":
+          description: Invoice list
+
+  /api/billing/invoices/{visit_id}:
+    get:
+      tags: [Billing]
+      summary: Get invoice with charge items
+      description: |
+        Shows aggregated invoice from Aggregator EIP pattern.
+        Charges compiled from: Registration + Medical + Pharmacy.
+      parameters:
+        - name: visit_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invoice with line items
+          content:
+            application/json:
+              example:
+                invoice:
+                  id: "uuid"
+                  visit_id: "uuid"
+                  patient_id: "uuid"
+                  status: "READY_FOR_PAYMENT"
+                  total_amount: 225000
+                  created_at: "2024-01-15T10:35:00"
+                  finalized_at: "2024-01-15T11:06:00"
+                charge_items:
+                  - charge_type: "CONSULTATION"
+                    description: "Consultation fee - J06.9"
+                    amount: 150000
+                  - charge_type: "PHARMACY"
+                    description: "Drug/Medicine charges"
+                    amount: 75000
+
+  /api/billing/invoices/{visit_id}/pay:
+    post:
+      tags: [Billing]
+      summary: Pay an invoice
+      parameters:
+        - name: visit_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invoice paid
+        "409":
+          description: Already paid
+
+  /api/billing/accounts:
+    get:
+      tags: [Billing]
+      summary: List billing accounts
+      responses:
+        "200":
+          description: Billing accounts list
+
+  # ── INTEGRATION ────────────────────────────────────────────────────
+  /api/orchestrator/admission:
+    post:
+      tags: [Integration]
+      summary: Start patient admission saga
+      description: |
+        Triggers Saga orchestration across 4 systems.
+        Steps: Registration → Medical notification → async handoff.
+        Returns immediately with saga_id; monitor status via /sagas/{saga_id}.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmissionRequest"
+      responses:
+        "202":
+          description: Saga started
+          content:
+            application/json:
+              example:
+                saga_id: "uuid"
+                status: "STARTED"
+
+  /api/orchestrator/sagas:
+    get:
+      tags: [Integration]
+      summary: List all sagas
+      responses:
+        "200":
+          description: Saga list with steps
+
+  /api/orchestrator/sagas/{saga_id}:
+    get:
+      tags: [Integration]
+      summary: Get saga status
+      parameters:
+        - name: saga_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Saga detail with steps
+
+  /api/adapter/systems/status:
+    get:
+      tags: [Integration]
+      summary: Check health of all integrated systems
+      responses:
+        "200":
+          description: System health status
+          content:
+            application/json:
+              example:
+                registration:
+                  status: "up"
+                medical-records:
+                  status: "up"
+                pharmacy:
+                  status: "up"
+                billing:
+                  status: "up"
+
+  /api/adapter/events/inject:
+    post:
+      tags: [Integration]
+      summary: Inject event into message broker (testing)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              _routing_key: "patient.test"
+              event_type: "TEST_EVENT"
+              source_system: "manual"
+      responses:
+        "200":
+          description: Event injected
+
+# ── COMPONENTS ─────────────────────────────────────────────────────────────────
+components:
+  schemas:
+    Patient:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        dob:
+          type: string
+          format: date
+        gender:
+          type: string
+          enum: [M, F]
+        address:
+          type: string
+        phone:
+          type: string
+        nik:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    PatientCreate:
+      type: object
+      required: [name, dob, gender, address, phone, nik]
+      properties:
+        name:
+          type: string
+        dob:
+          type: string
+          format: date
+        gender:
+          type: string
+          enum: [M, F]
+        address:
+          type: string
+        phone:
+          type: string
+        nik:
+          type: string
+          minLength: 16
+          maxLength: 16
+
+    VisitCreate:
+      type: object
+      required: [patient_id, complaint, polyclinic]
+      properties:
+        patient_id:
+          type: string
+          format: uuid
+        complaint:
+          type: string
+        doctor_id:
+          type: string
+          format: uuid
+        polyclinic:
+          type: string
+
+    DiagnosisCreate:
+      type: object
+      required: [visit_id, patient_id, diagnosis_code, diagnosis_name, notes, doctor_id]
+      properties:
+        visit_id:
+          type: string
+          format: uuid
+        patient_id:
+          type: string
+          format: uuid
+        diagnosis_code:
+          type: string
+          example: "J06.9"
+        diagnosis_name:
+          type: string
+        notes:
+          type: string
+        doctor_id:
+          type: string
+          format: uuid
+        prescriptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Prescription"
+
+    Prescription:
+      type: object
+      properties:
+        name:
+          type: string
+        dosage:
+          type: string
+        quantity:
+          type: integer
+        instructions:
+          type: string
+
+    AdmissionRequest:
+      type: object
+      required: [patient_id, complaint, polyclinic]
+      properties:
+        patient_id:
+          type: string
+          format: uuid
+        complaint:
+          type: string
+        polyclinic:
+          type: string
+        doctor_id:
+          type: string
+          format: uuid

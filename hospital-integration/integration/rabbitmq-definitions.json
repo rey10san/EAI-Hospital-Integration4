@@ -1,0 +1,232 @@
+{
+  "vhosts": [{ "name": "hospital" }],
+  "users": [
+    {
+      "name": "hospital_admin",
+      "password_hash": "",
+      "tags": "administrator"
+    }
+  ],
+  "permissions": [
+    {
+      "user": "hospital_admin",
+      "vhost": "hospital",
+      "configure": ".*",
+      "write": ".*",
+      "read": ".*"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "hospital.events",
+      "vhost": "hospital",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "hospital.deadletter",
+      "vhost": "hospital",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "hospital.fanout.patient_registered",
+      "vhost": "hospital",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "q.registration.events",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "hospital.deadletter",
+        "x-dead-letter-routing-key": "dlq.registration",
+        "x-message-ttl": 86400000
+      }
+    },
+    {
+      "name": "q.medical.inbound",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "hospital.deadletter",
+        "x-dead-letter-routing-key": "dlq.medical",
+        "x-message-ttl": 86400000
+      }
+    },
+    {
+      "name": "q.pharmacy.prescriptions",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "hospital.deadletter",
+        "x-dead-letter-routing-key": "dlq.pharmacy",
+        "x-message-ttl": 86400000
+      }
+    },
+    {
+      "name": "q.billing.charges",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "hospital.deadletter",
+        "x-dead-letter-routing-key": "dlq.billing",
+        "x-message-ttl": 86400000
+      }
+    },
+    {
+      "name": "q.transformer.inbound",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "hospital.deadletter",
+        "x-dead-letter-routing-key": "dlq.transformer"
+      }
+    },
+    {
+      "name": "q.router.inbound",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "q.orchestrator.saga",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "dlq.registration",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "dlq.medical",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "dlq.pharmacy",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "dlq.billing",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "dlq.transformer",
+      "vhost": "hospital",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {
+      "source": "hospital.events",
+      "vhost": "hospital",
+      "destination": "q.registration.events",
+      "destination_type": "queue",
+      "routing_key": "registration.#",
+      "arguments": {}
+    },
+    {
+      "source": "hospital.events",
+      "vhost": "hospital",
+      "destination": "q.transformer.inbound",
+      "destination_type": "queue",
+      "routing_key": "medical.#",
+      "arguments": {}
+    },
+    {
+      "source": "hospital.events",
+      "vhost": "hospital",
+      "destination": "q.router.inbound",
+      "destination_type": "queue",
+      "routing_key": "patient.#",
+      "arguments": {}
+    },
+    {
+      "source": "hospital.events",
+      "vhost": "hospital",
+      "destination": "q.orchestrator.saga",
+      "destination_type": "queue",
+      "routing_key": "saga.#",
+      "arguments": {}
+    },
+    {
+      "source": "hospital.fanout.patient_registered",
+      "vhost": "hospital",
+      "destination": "q.medical.inbound",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "hospital.fanout.patient_registered",
+      "vhost": "hospital",
+      "destination": "q.billing.charges",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "hospital.deadletter",
+      "vhost": "hospital",
+      "destination": "dlq.registration",
+      "destination_type": "queue",
+      "routing_key": "dlq.registration",
+      "arguments": {}
+    },
+    {
+      "source": "hospital.deadletter",
+      "vhost": "hospital",
+      "destination": "dlq.medical",
+      "destination_type": "queue",
+      "routing_key": "dlq.medical",
+      "arguments": {}
+    },
+    {
+      "source": "hospital.deadletter",
+      "vhost": "hospital",
+      "destination": "dlq.pharmacy",
+      "destination_type": "queue",
+      "routing_key": "dlq.pharmacy",
+      "arguments": {}
+    },
+    {
+      "source": "hospital.deadletter",
+      "vhost": "hospital",
+      "destination": "dlq.billing",
+      "destination_type": "queue",
+      "routing_key": "dlq.billing",
+      "arguments": {}
+    }
+  ]
+}
